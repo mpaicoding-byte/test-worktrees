@@ -1,0 +1,10 @@
+{
+  "name": "simple-todo-non-persistent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Very simple in-memory to-do app",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "npm start"
+  }
+}

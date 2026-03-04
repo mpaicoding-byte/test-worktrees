@@ -109,21 +109,60 @@
       const taskInput = document.getElementById("taskInput");
       const addBtn = document.getElementById("addBtn");
       const taskList = document.getElementById("taskList");
+      const STORAGE_KEY = "simpleTodo.tasks";
+      let tasks = [];
 
-      const addTask = () => {
-        const text = taskInput.value.trim();
-        if (!text) return;
+      const createTask = (text, done = false) => ({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        text,
+        done,
+      });
 
+      const getStoredTasks = () => {
+        if (typeof window === "undefined" || !window.localStorage) return [];
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(parsed)) return [];
+
+          return parsed
+            .map((task) => {
+              if (!task || typeof task !== "object") return null;
+              const normalizedText = typeof task.text === "string" ? task.text.trim() : "";
+              if (!normalizedText) return null;
+              return {
+                id: typeof task.id === "string" && task.id ? task.id : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+                text: normalizedText,
+                done: Boolean(task.done),
+              };
+            })
+            .filter(Boolean);
+        } catch (error) {
+          console.error("Unable to load tasks from storage:", error);
+          return [];
+        }
+      };
+
+      const saveTasks = () => {
+        if (typeof window === "undefined" || !window.localStorage) return;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        } catch (error) {
+          console.error("Unable to save tasks to storage:", error);
+        }
+      };
+
+      const renderTask = (task) => {
         const li = document.createElement("li");
-
         const taskWrap = document.createElement("label");
-        taskWrap.className = "task";
+        taskWrap.className = `task${task.done ? " done" : ""}`;
 
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
+        checkbox.checked = task.done;
 
         const labelText = document.createElement("span");
-        labelText.textContent = text;
+        labelText.textContent = task.text;
 
         const removeBtn = document.createElement("button");
         removeBtn.className = "small";
@@ -131,20 +170,41 @@
         removeBtn.textContent = "Remove";
 
         checkbox.addEventListener("change", () => {
+          task.done = checkbox.checked;
           taskWrap.classList.toggle("done", checkbox.checked);
+          saveTasks();
         });
 
         removeBtn.addEventListener("click", () => {
-          taskList.removeChild(li);
+          tasks = tasks.filter((t) => t.id !== task.id);
+          saveTasks();
+          render();
         });
 
         taskWrap.append(checkbox, labelText);
         li.append(taskWrap, removeBtn);
-        taskList.appendChild(li);
+        return li;
+      };
+
+      const render = () => {
+        taskList.innerHTML = "";
+        tasks.forEach((task) => taskList.append(renderTask(task)));
+      };
+
+      const addTask = () => {
+        const text = taskInput.value.trim();
+        if (!text) return;
+
+        tasks.push(createTask(text));
+        saveTasks();
+        render();
 
         taskInput.value = "";
         taskInput.focus();
       };
+
+      tasks = getStoredTasks();
+      render();
 
       addBtn.addEventListener("click", addTask);
       taskInput.addEventListener("keydown", (event) => {
